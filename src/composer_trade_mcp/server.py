@@ -1,6 +1,7 @@
 """
 Main MCP server implementation for Composer.
 """
+import json
 from typing import List, Dict, Any, Literal, Optional, Union
 import httpx
 import os
@@ -551,7 +552,7 @@ async def save_symphony(
     Save a symphony to the user's account. If successful, returns the symphony ID.
     """
     validated_score= validate_symphony_score(symphony_score)
-    symphony = validated_score.model_dump()
+    symphony = validated_score.model_dump(by_alias=True, exclude_none=True)
 
     url = f"{get_base_url()}/api/v0.1/symphonies"
     payload = {
@@ -560,7 +561,11 @@ async def save_symphony(
         "description": symphony['description'],
         "color": color,
         "hashtag": hashtag,
-        "symphony": {"raw_value": symphony}
+        "symphony": {
+            "encoding_type": "json",
+            "encoded_value": json.dumps(symphony),
+            "raw_value": symphony
+        }
     }
     try:
         async with httpx.AsyncClient() as client:
@@ -570,7 +575,10 @@ async def save_symphony(
                 json=payload
             )
         try:
-            return response.json()
+            result = response.json()
+            if response.status_code >= 400:
+                return {"error": f"API returned {response.status_code}", "details": result}
+            return result
         except Exception as e:
             return {"error": truncate_text(str(e), 1000)}
     except Exception as e:
@@ -611,7 +619,7 @@ async def update_saved_symphony(
     Update an existing symphony in the user's account. If successful, returns the updated symphony details.
     """
     validated_score = validate_symphony_score(symphony_score)
-    symphony = validated_score.model_dump()
+    symphony = validated_score.model_dump(by_alias=True, exclude_none=True)
 
     url = f"{get_base_url()}/api/v0.1/symphonies/{symphony_id}"
     payload = {
@@ -620,7 +628,11 @@ async def update_saved_symphony(
         "description": symphony['description'],
         "color": color,
         "hashtag": hashtag,
-        "symphony": {"raw_value": symphony}
+        "symphony": {
+            "encoding_type": "json",
+            "encoded_value": json.dumps(symphony),
+            "raw_value": symphony
+        }
     }
     try:
         async with httpx.AsyncClient() as client:
